@@ -1,0 +1,1979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>AETHER — Orbital Harmonic Garden</title>
+<style>
+  :root {
+    --bg-0: #06080f;
+    --bg-1: #0c1222;
+    --glass: rgba(13, 18, 32, 0.56);
+    --glass-strong: rgba(15, 21, 38, 0.78);
+    --border: rgba(255, 255, 255, 0.09);
+    --border-soft: rgba(255, 255, 255, 0.055);
+    --text: rgba(242, 246, 255, 0.92);
+    --muted: rgba(186, 198, 224, 0.58);
+    --accent: #7ce8ff;
+    --accent-2: #b99dff;
+    --accent-glow: rgba(124, 232, 255, 0.28);
+    --ease-buttery: cubic-bezier(0.22, 1, 0.36, 1);
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Inter", Roboto, Helvetica, Arial, sans-serif;
+    --font-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg-0);
+    color: var(--text);
+    font-family: var(--font-sans);
+    touch-action: none;
+  }
+
+  canvas#sky {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+  }
+
+  /* Subtle vignette & atmospheric depth */
+  .vignette {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 50% 50%, transparent 45%, rgba(4, 6, 12, 0.58) 100%);
+    z-index: 2;
+  }
+
+  /* Subtle grain overlay for tactile warmth */
+  .grain {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.032;
+    z-index: 3;
+    background-image:
+      radial-gradient(rgba(255,255,255,0.85) 0.5px, transparent 0.5px),
+      radial-gradient(rgba(255,255,255,0.5) 0.5px, transparent 0.5px);
+    background-size: 28px 28px, 41px 41px;
+    background-position: 0 0, 13px 19px;
+  }
+
+  /* HUD Layout */
+  .hud-top {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 20px 24px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    pointer-events: none;
+    z-index: 10;
+    opacity: 0;
+    transform: translateY(-10px);
+    transition: opacity 1.4s var(--ease-buttery), transform 1.4s var(--ease-buttery);
+  }
+
+  .hud-top.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .brand {
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .brand-title {
+    font-family: var(--font-serif);
+    font-size: 1.35rem;
+    font-weight: 400;
+    letter-spacing: 0.28em;
+    color: var(--text);
+    margin: 0;
+    text-shadow: 0 0 28px var(--accent-glow);
+  }
+
+  .brand-sub {
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .pulse-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+    transition: background 1.2s var(--ease-buttery), box-shadow 1.2s var(--ease-buttery);
+    animation: breathe 3.8s ease-in-out infinite;
+  }
+
+  @keyframes breathe {
+    0%, 100% { opacity: 0.45; transform: scale(0.88); }
+    50% { opacity: 1; transform: scale(1.18); }
+  }
+
+  .top-controls {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .stats-pill {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--glass);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    font-size: 0.72rem;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    transition: border-color 0.6s var(--ease-buttery);
+  }
+
+  .stats-pill strong {
+    color: var(--text);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .icon-btn {
+    appearance: none;
+    border: 1px solid var(--border);
+    background: var(--glass);
+    color: var(--text);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-radius: 999px;
+    height: 36px;
+    padding: 0 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 0.74rem;
+    letter-spacing: 0.06em;
+    font-family: var(--font-sans);
+    cursor: pointer;
+    transition:
+      background 0.55s var(--ease-buttery),
+      border-color 0.55s var(--ease-buttery),
+      color 0.55s var(--ease-buttery),
+      transform 0.55s var(--ease-buttery),
+      box-shadow 0.55s var(--ease-buttery);
+  }
+
+  .icon-btn.square {
+    width: 36px;
+    padding: 0;
+  }
+
+  .icon-btn:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.22);
+    transform: translateY(-1px);
+  }
+
+  .icon-btn.active {
+    background: rgba(124, 232, 255, 0.14);
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 20px var(--accent-glow);
+  }
+
+  .icon-btn svg {
+    width: 15px;
+    height: 15px;
+    stroke-width: 1.75;
+    flex-shrink: 0;
+  }
+
+  /* Bottom Floating Dock */
+  .hud-bottom {
+    position: fixed;
+    left: 50%;
+    bottom: 22px;
+    transform: translateX(-50%) translateY(16px);
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    max-width: calc(100vw - 24px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 1.4s var(--ease-buttery) 0.18s, transform 1.4s var(--ease-buttery) 0.18s;
+  }
+
+  .hud-bottom.visible {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+    pointer-events: auto;
+  }
+
+  .hint-line {
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    color: var(--muted);
+    text-align: center;
+    opacity: 0.85;
+    transition: opacity 0.9s var(--ease-buttery), transform 0.9s var(--ease-buttery);
+    pointer-events: none;
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+  }
+
+  .hint-line.faded {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  .dock {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px;
+    border-radius: 999px;
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    box-shadow:
+      0 20px 60px rgba(0, 0, 0, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .dock::-webkit-scrollbar {
+    display: none;
+  }
+
+  .dock-divider {
+    width: 1px;
+    height: 22px;
+    background: var(--border);
+    margin: 0 4px;
+    flex-shrink: 0;
+  }
+
+  .dock-btn {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 8px 13px;
+    font-family: var(--font-sans);
+    font-size: 0.74rem;
+    letter-spacing: 0.06em;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition:
+      background 0.55s var(--ease-buttery),
+      color 0.55s var(--ease-buttery),
+      border-color 0.55s var(--ease-buttery),
+      box-shadow 0.55s var(--ease-buttery),
+      transform 0.55s var(--ease-buttery);
+  }
+
+  .dock-btn:hover {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .dock-btn.active {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.11);
+    border-color: rgba(255, 255, 255, 0.18);
+    box-shadow: 0 0 18px var(--accent-glow);
+  }
+
+  .dock-btn .swatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    transition: transform 0.6s var(--ease-buttery);
+  }
+
+  .dock-btn.active .swatch {
+    transform: scale(1.22);
+  }
+
+  .dock-btn svg {
+    width: 14px;
+    height: 14px;
+    stroke-width: 1.75;
+  }
+
+  /* Presets Drawer */
+  .drawer {
+    position: fixed;
+    top: 70px;
+    right: 24px;
+    z-index: 15;
+    width: min(290px, calc(100vw - 32px));
+    padding: 16px;
+    border-radius: 20px;
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+    pointer-events: none;
+    transition: opacity 0.65s var(--ease-buttery), transform 0.65s var(--ease-buttery);
+  }
+
+  .drawer.open {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+  }
+
+  .drawer-label {
+    font-size: 0.66rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 10px;
+  }
+
+  .preset-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .preset-item {
+    appearance: none;
+    border: 1px solid var(--border-soft);
+    background: rgba(255, 255, 255, 0.03);
+    color: var(--text);
+    border-radius: 12px;
+    padding: 10px 12px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    transition:
+      background 0.5s var(--ease-buttery),
+      border-color 0.5s var(--ease-buttery),
+      transform 0.5s var(--ease-buttery);
+  }
+
+  .preset-item:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.18);
+    transform: translateX(2px);
+  }
+
+  .preset-item.active {
+    background: rgba(124, 232, 255, 0.1);
+    border-color: var(--accent);
+  }
+
+  .preset-name {
+    font-size: 0.82rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+  }
+
+  .preset-desc {
+    font-size: 0.7rem;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .slider-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+
+  .slider-head span:last-child {
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    outline: none;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent-glow);
+    border: 2px solid #0b1020;
+    transition: transform 0.35s var(--ease-buttery);
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+  }
+
+  /* Opening Veil */
+  .veil {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    background: radial-gradient(circle at 50% 48%, rgba(11, 16, 30, 0.42), rgba(5, 7, 13, 0.86));
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: opacity 1.5s var(--ease-buttery), visibility 1.5s var(--ease-buttery);
+    padding: 24px;
+    text-align: center;
+  }
+
+  .veil.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  .veil-title {
+    font-family: var(--font-serif);
+    font-size: clamp(2.4rem, 7vw, 4.2rem);
+    font-weight: 300;
+    letter-spacing: 0.38em;
+    margin: 0;
+    padding-left: 0.38em;
+    color: var(--text);
+    text-shadow: 0 0 48px var(--accent-glow);
+  }
+
+  .veil-sub {
+    max-width: 390px;
+    font-size: 0.88rem;
+    line-height: 1.65;
+    color: var(--muted);
+    margin: 0;
+    font-weight: 300;
+    letter-spacing: 0.03em;
+  }
+
+  .veil-btn {
+    margin-top: 8px;
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.07);
+    color: var(--text);
+    border-radius: 999px;
+    padding: 13px 34px;
+    font-family: var(--font-sans);
+    font-size: 0.78rem;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    cursor: pointer;
+    backdrop-filter: blur(12px);
+    transition:
+      background 0.75s var(--ease-buttery),
+      border-color 0.75s var(--ease-buttery),
+      transform 0.75s var(--ease-buttery),
+      box-shadow 0.75s var(--ease-buttery);
+  }
+
+  .veil-btn:hover {
+    background: rgba(124, 232, 255, 0.16);
+    border-color: var(--accent);
+    box-shadow: 0 0 36px var(--accent-glow);
+    transform: translateY(-2px);
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    top: 74px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-8px);
+    z-index: 20;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: var(--glass-strong);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(18px);
+    font-size: 0.74rem;
+    letter-spacing: 0.08em;
+    color: var(--text);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.75s var(--ease-buttery), transform 0.75s var(--ease-buttery);
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  @media (max-width: 640px) {
+    .hud-top { padding: 14px 14px; }
+    .stats-pill { display: none; }
+    .brand-title { font-size: 1.1rem; }
+    .hud-bottom { bottom: 14px; }
+    .dock { padding: 5px; gap: 3px; }
+    .dock-btn { padding: 7px 10px; font-size: 0.7rem; }
+    .dock-btn .label-hide-sm { display: none; }
+    .drawer { right: 14px; top: 60px; }
+  }
+</style>
+</head>
+<body>
+  <canvas id="sky"></canvas>
+  <div class="vignette"></div>
+  <div class="grain"></div>
+
+  <div class="veil" id="veil">
+    <h1 class="veil-title">AETHER</h1>
+    <p class="veil-sub">
+      An orbital harmonic garden. Launch luminous comets around sleeping stars and listen as they cross concentric rings of glass and light.
+    </p>
+    <button class="veil-btn" id="enterBtn">Enter the Sky</button>
+  </div>
+
+  <header class="hud-top" id="hudTop">
+    <div class="brand">
+      <h1 class="brand-title">AETHER</h1>
+      <div class="brand-sub">
+        <span class="pulse-dot"></span>
+        <span id="moodLabel">Lydian · Binary Waltz</span>
+      </div>
+    </div>
+
+    <div class="top-controls">
+      <div class="stats-pill">
+        <span>Comets <strong id="cometCount">0</strong></span>
+        <span>Notes <strong id="noteCount">0</strong></span>
+      </div>
+
+      <button class="icon-btn" id="presetsBtn" title="Sculptures & Controls">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+          <circle cx="12" cy="12" r="3"></circle>
+          <circle cx="12" cy="12" r="8" stroke-dasharray="3 3"></circle>
+          <circle cx="12" cy="4" r="1.4" fill="currentColor"></circle>
+        </svg>
+        <span>Sculptures</span>
+      </button>
+
+      <button class="icon-btn square" id="pauseBtn" title="Pause / Resume (Space)">
+        <svg id="pauseIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+          <line x1="9" y1="6" x2="9" y2="18"></line>
+          <line x1="15" y1="6" x2="15" y2="18"></line>
+        </svg>
+      </button>
+
+      <button class="icon-btn square" id="muteBtn" title="Mute / Unmute (M)">
+        <svg id="muteIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+      </button>
+
+      <button class="icon-btn square" id="clearBtn" title="Clear Comets (C)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+          <path d="M3 6h18"></path>
+          <path d="M8 6V4h8v2"></path>
+          <path d="M19 6l-1 14H6L5 6"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <aside class="drawer" id="drawer">
+    <p class="drawer-label">Harmonic Sculptures</p>
+    <div class="preset-list" id="presetList"></div>
+
+    <p class="drawer-label">Atmosphere</p>
+    <div class="slider-row">
+      <div class="slider-head"><span>Time Flow</span><span id="timeVal">1.0×</span></div>
+      <input type="range" id="timeSlider" min="0.25" max="1.8" step="0.05" value="1" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-head"><span>Resonance Echo</span><span id="echoVal">62%</span></div>
+      <input type="range" id="echoSlider" min="0" max="0.92" step="0.02" value="0.62" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-head"><span>Trail Silk</span><span id="trailVal">Long</span></div>
+      <input type="range" id="trailSlider" min="18" max="140" step="2" value="88" />
+    </div>
+    <div class="slider-row">
+      <div class="slider-head"><span>Gravity Pull</span><span id="gravVal">1.0×</span></div>
+      <input type="range" id="gravSlider" min="0.45" max="1.8" step="0.05" value="1" />
+    </div>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+
+  <nav class="hud-bottom" id="hudBottom">
+    <div class="hint-line" id="hintLine">Drag anywhere to slingshot a comet · Space pauses</div>
+    <div class="dock">
+      <button class="dock-btn active" data-tool="orbit" title="Launch a musical comet">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+          <circle cx="17" cy="7" r="2.5"></circle>
+          <path d="M4 20c3-6 7-10 11-11"></path>
+        </svg>
+        <span>Comet</span>
+      </button>
+
+      <button class="dock-btn" data-tool="star" title="Place or drag a gravity well">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path>
+        </svg>
+        <span>Star</span>
+      </button>
+
+      <button class="dock-btn" data-tool="ripple" title="Send a soft harmonic pulse">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+          <circle cx="12" cy="12" r="2"></circle>
+          <circle cx="12" cy="12" r="6" opacity="0.7"></circle>
+          <circle cx="12" cy="12" r="10" opacity="0.4"></circle>
+        </svg>
+        <span>Pulse</span>
+      </button>
+
+      <div class="dock-divider"></div>
+
+      <button class="dock-btn active" data-mood="lydian" title="Lydian Dream scale">
+        <span class="swatch" style="background: linear-gradient(135deg,#7ce8ff,#b99dff)"></span>
+        <span class="label-hide-sm">Lydian</span>
+      </button>
+      <button class="dock-btn" data-mood="pentatonic" title="Jade Pentatonic scale">
+        <span class="swatch" style="background: linear-gradient(135deg,#6ef2c5,#ffd88b)"></span>
+        <span class="label-hide-sm">Jade</span>
+      </button>
+      <button class="dock-btn" data-mood="dune" title="Dune Phrygian scale">
+        <span class="swatch" style="background: linear-gradient(135deg,#ff9e5e,#f4d092)"></span>
+        <span class="label-hide-sm">Dune</span>
+      </button>
+      <button class="dock-btn" data-mood="nocturne" title="Nocturne Dorian scale">
+        <span class="swatch" style="background: linear-gradient(135deg,#f396c4,#8ea8ff)"></span>
+        <span class="label-hide-sm">Nocturne</span>
+      </button>
+    </div>
+  </nav>
+
+<script>
+(() => {
+  'use strict';
+
+  // --- Moods, Palettes & Harmonic Scales (Hz) ---
+  const MOODS = {
+    lydian: {
+      name: 'Lydian',
+      bgInner: '#0d1830',
+      bgOuter: '#05070e',
+      accent: '#7ce8ff',
+      accent2: '#b99dff',
+      accentGlow: 'rgba(124, 232, 255, 0.28)',
+      starCore: '#f4fbff',
+      starHalo: 'rgba(124, 232, 255, 0.34)',
+      ring: 'rgba(155, 210, 255, 0.11)',
+      cometPalette: ['#8df0ff', '#b99dff', '#73c2ff', '#d4b8ff', '#a8fff2', '#f2e8ff'],
+      // F Lydian spanning lush registers (outer = warm bass, inner = crystalline)
+      notes: [174.61, 220.00, 246.94, 261.63, 329.63, 392.00, 493.88, 523.25, 659.25],
+      droneFreqs: [87.31, 130.81, 196.00]
+    },
+    pentatonic: {
+      name: 'Jade',
+      bgInner: '#0a1f22',
+      bgOuter: '#04090c',
+      accent: '#6ef2c5',
+      accent2: '#ffd88b',
+      accentGlow: 'rgba(110, 242, 197, 0.26)',
+      starCore: '#f5fff8',
+      starHalo: 'rgba(110, 242, 197, 0.34)',
+      ring: 'rgba(130, 235, 200, 0.11)',
+      cometPalette: ['#7ef5c9', '#ffd88b', '#5bd7d0', '#ffe9b8', '#9df7d8', '#b8e8ff'],
+      // D Major Pentatonic
+      notes: [146.83, 185.00, 220.00, 246.94, 293.66, 369.99, 440.00, 493.88, 587.33],
+      droneFreqs: [73.42, 110.00, 146.83]
+    },
+    dune: {
+      name: 'Dune',
+      bgInner: '#21140d',
+      bgOuter: '#080504',
+      accent: '#ff9e5e',
+      accent2: '#f4d092',
+      accentGlow: 'rgba(255, 158, 94, 0.28)',
+      starCore: '#fff6e8',
+      starHalo: 'rgba(255, 168, 92, 0.36)',
+      ring: 'rgba(244, 196, 138, 0.12)',
+      cometPalette: ['#ffad66', '#f4d092', '#ff7b54', '#ffd8a8', '#e6a57e', '#fff0cf'],
+      // E Phrygian Dominant inspired desert dusk
+      notes: [164.81, 174.61, 207.65, 246.94, 261.63, 329.63, 349.23, 415.30, 493.88],
+      droneFreqs: [82.41, 123.47, 164.81]
+    },
+    nocturne: {
+      name: 'Nocturne',
+      bgInner: '#1b1129',
+      bgOuter: '#06050b',
+      accent: '#f396c4',
+      accent2: '#8ea8ff',
+      accentGlow: 'rgba(243, 150, 196, 0.26)',
+      starCore: '#fff4fa',
+      starHalo: 'rgba(186, 142, 255, 0.35)',
+      ring: 'rgba(210, 178, 245, 0.11)',
+      cometPalette: ['#f6a3cb', '#8ea8ff', '#d4a6ff', '#ffd1e8', '#a0c4ff', '#e4d4ff'],
+      // C Dorian / bittersweet night
+      notes: [130.81, 155.56, 196.00, 220.00, 233.08, 293.66, 311.13, 392.00, 466.16],
+      droneFreqs: [65.41, 98.00, 155.56]
+    }
+  };
+
+  const PRESETS = [
+    {
+      id: 'binary',
+      name: 'Binary Waltz',
+      desc: 'Two mirrored stars weaving slow figure-eight harmonies.'
+    },
+    {
+      id: 'orrery',
+      name: 'Glass Orrery',
+      desc: 'Seven concentric bells turning in quiet polyrhythm.'
+    },
+    {
+      id: 'dune_drift',
+      name: 'Eccentric Drift',
+      desc: 'Sweeping elliptical comets grazing a solitary sun.'
+    },
+    {
+      id: 'triad',
+      name: 'Triad Sanctuary',
+      desc: 'Three resting wells holding a wandering cloud of light.'
+    },
+    {
+      id: 'empty',
+      name: 'Quiet Sky',
+      desc: 'One central star and a blank canvas to compose freely.'
+    }
+  ];
+
+  // --- DOM ---
+  const canvas = document.getElementById('sky');
+  const ctx = canvas.getContext('2d');
+  const veil = document.getElementById('veil');
+  const enterBtn = document.getElementById('enterBtn');
+  const hudTop = document.getElementById('hudTop');
+  const hudBottom = document.getElementById('hudBottom');
+  const hintLine = document.getElementById('hintLine');
+  const moodLabel = document.getElementById('moodLabel');
+  const cometCountEl = document.getElementById('cometCount');
+  const noteCountEl = document.getElementById('noteCount');
+  const drawer = document.getElementById('drawer');
+  const presetsBtn = document.getElementById('presetsBtn');
+  const presetList = document.getElementById('presetList');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const pauseIcon = document.getElementById('pauseIcon');
+  const muteBtn = document.getElementById('muteBtn');
+  const muteIcon = document.getElementById('muteIcon');
+  const clearBtn = document.getElementById('clearBtn');
+  const timeSlider = document.getElementById('timeSlider');
+  const echoSlider = document.getElementById('echoSlider');
+  const trailSlider = document.getElementById('trailSlider');
+  const gravSlider = document.getElementById('gravSlider');
+  const timeVal = document.getElementById('timeVal');
+  const echoVal = document.getElementById('echoVal');
+  const trailVal = document.getElementById('trailVal');
+  const gravVal = document.getElementById('gravVal');
+  const toastEl = document.getElementById('toast');
+
+  // --- State ---
+  let width = 1280;
+  let height = 720;
+  let dpr = 1;
+  let cx = 640;
+  let cy = 360;
+  let baseUnit = 320;
+
+  let currentMoodKey = 'lydian';
+  let currentPresetId = 'binary';
+  let tool = 'orbit'; // 'orbit' | 'star' | 'ripple'
+  let paused = false;
+  let muted = false;
+  let entered = false;
+
+  let timeScale = 1.0;
+  let echoAmount = 0.62;
+  let maxTrail = 88;
+  let gravityScale = 1.0;
+  let totalNotes = 0;
+
+  const RING_COUNT = 7;
+  let ringGlows = new Array(RING_COUNT).fill(0);
+
+  let stars = [];       // Background field
+  let wells = [];       // Gravity wells {id, x, y, mass, radius, phase, fixed}
+  let comets = [];      // Orbiting particles
+  let ripples = [];     // Expanding wave rings
+  let sparks = [];      // Tiny stardust bursts
+  let nextId = 1;
+
+  // Pointer interaction state
+  let pointer = {
+    active: false,
+    id: null,
+    startX: 0,
+    startY: 0,
+    x: 0,
+    y: 0,
+    draggingWell: null
+  };
+
+  let toastTimer = null;
+  let lastFrame = 0;
+  let simTime = 0;
+  let animRaf = null;
+  let hintDismissed = false;
+
+  // --- Web Audio Engine (Synthesized Lush Harp/Glass + Stereo Echo + Warm Drone) ---
+  let audio = {
+    ctx: null,
+    master: null,
+    dry: null,
+    delayL: null,
+    delayR: null,
+    feedbackL: null,
+    feedbackR: null,
+    droneGain: null,
+    droneOscs: [],
+    lastNoteTime: 0,
+    activeVoices: 0
+  };
+
+  function initAudio() {
+    if (audio.ctx) {
+      if (audio.ctx.state === 'suspended') {
+        audio.ctx.resume().catch(() => {});
+      }
+      return;
+    }
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ac = new AC();
+      audio.ctx = ac;
+
+      const master = ac.createGain();
+      master.gain.value = muted ? 0 : 0.42;
+
+      const compressor = ac.createDynamicsCompressor();
+      compressor.threshold.value = -16;
+      compressor.knee.value = 18;
+      compressor.ratio.value = 3.2;
+      compressor.attack.value = 0.015;
+      compressor.release.value = 0.25;
+
+      // Soft warm master lowpass so nothing is ever harsh
+      const masterFilter = ac.createBiquadFilter();
+      masterFilter.type = 'lowpass';
+      masterFilter.frequency.value = 3600;
+      masterFilter.Q.value = 0.6;
+
+      master.connect(masterFilter);
+      masterFilter.connect(compressor);
+      compressor.connect(ac.destination);
+      audio.master = master;
+
+      // Ping-pong style delay echo
+      const delayL = ac.createDelay(1.5);
+      const delayR = ac.createDelay(1.5);
+      delayL.delayTime.value = 0.37;
+      delayR.delayTime.value = 0.53;
+
+      const fbL = ac.createGain();
+      const fbR = ac.createGain();
+      fbL.gain.value = echoAmount * 0.68;
+      fbR.gain.value = echoAmount * 0.62;
+
+      const dampL = ac.createBiquadFilter();
+      const dampR = ac.createBiquadFilter();
+      dampL.type = 'lowpass';
+      dampR.type = 'lowpass';
+      dampL.frequency.value = 1800;
+      dampR.frequency.value = 1550;
+
+      const wetGain = ac.createGain();
+      wetGain.gain.value = 0.48;
+
+      const panL = ac.createStereoPanner ? ac.createStereoPanner() : null;
+      const panR = ac.createStereoPanner ? ac.createStereoPanner() : null;
+      if (panL && panR) {
+        panL.pan.value = -0.58;
+        panR.pan.value = 0.58;
+        delayL.connect(dampL);
+        dampL.connect(fbL);
+        fbL.connect(delayR);
+        dampL.connect(panL);
+        panL.connect(wetGain);
+
+        delayR.connect(dampR);
+        dampR.connect(fbR);
+        fbR.connect(delayL);
+        dampR.connect(panR);
+        panR.connect(wetGain);
+      } else {
+        delayL.connect(dampL);
+        dampL.connect(fbL);
+        fbL.connect(delayR);
+        dampL.connect(wetGain);
+
+        delayR.connect(dampR);
+        dampR.connect(fbR);
+        fbR.connect(delayL);
+        dampR.connect(wetGain);
+      }
+
+      wetGain.connect(master);
+
+      audio.delayL = delayL;
+      audio.delayR = delayR;
+      audio.feedbackL = fbL;
+      audio.feedbackR = fbR;
+
+      // Subtle atmospheric pad drone
+      const droneGain = ac.createGain();
+      droneGain.gain.value = 0.0;
+      const droneFilter = ac.createBiquadFilter();
+      droneFilter.type = 'lowpass';
+      droneFilter.frequency.value = 420;
+      droneFilter.Q.value = 0.8;
+      droneGain.connect(droneFilter);
+      droneFilter.connect(master);
+      audio.droneGain = droneGain;
+
+      const mood = MOODS[currentMoodKey];
+      audio.droneOscs = mood.droneFreqs.map((f, i) => {
+        const osc = ac.createOscillator();
+        osc.type = i === 0 ? 'sine' : 'triangle';
+        osc.frequency.value = f;
+        osc.detune.value = (i - 1) * 4.5;
+        const g = ac.createGain();
+        g.gain.value = i === 0 ? 0.34 : 0.14;
+        osc.connect(g);
+        g.connect(droneGain);
+        osc.start();
+        return osc;
+      });
+
+      // Gently swell the warm pad in
+      droneGain.gain.setTargetAtTime(0.085, ac.currentTime, 2.2);
+    } catch (e) {
+      // Fail gracefully if audio unavailable
+    }
+  }
+
+  function updateDroneMood() {
+    if (!audio.ctx || !audio.droneOscs.length) return;
+    const mood = MOODS[currentMoodKey];
+    const now = audio.ctx.currentTime;
+    audio.droneOscs.forEach((osc, i) => {
+      const target = mood.droneFreqs[i] || mood.droneFreqs[0];
+      osc.frequency.setTargetAtTime(target, now, 1.35);
+    });
+  }
+
+  function updateEcho() {
+    if (!audio.feedbackL || !audio.feedbackR || !audio.ctx) return;
+    const now = audio.ctx.currentTime;
+    audio.feedbackL.gain.setTargetAtTime(echoAmount * 0.68, now, 0.2);
+    audio.feedbackR.gain.setTargetAtTime(echoAmount * 0.62, now, 0.2);
+  }
+
+  function playNote(ringIndex, intensity = 0.7, panValue = 0) {
+    if (muted || !audio.ctx || audio.ctx.state !== 'running') return;
+    const now = audio.ctx.currentTime;
+    if (audio.activeVoices > 16) return;
+    if (now - audio.lastNoteTime < 0.045) return;
+    audio.lastNoteTime = now;
+
+    const mood = MOODS[currentMoodKey];
+    const freqs = mood.notes;
+    // Outer ring -> lower note, inner ring -> higher sparkling note
+    const idx = Math.max(0, Math.min(freqs.length - 1, freqs.length - 1 - ringIndex));
+    const freq = freqs[idx];
+
+    const gain = Math.min(0.28, 0.065 + intensity * 0.14);
+    const dur = 1.6 + (ringIndex / RING_COUNT) * 2.2;
+
+    const env = audio.ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(gain, now + 0.022);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    // Main pure tone + delicate shimmer harmonic
+    const osc1 = audio.ctx.createOscillator();
+    osc1.type = 'sine';
+    osc1.frequency.setValueAtTime(freq, now);
+
+    const osc2 = audio.ctx.createOscillator();
+    osc2.type = 'triangle';
+    osc2.frequency.setValueAtTime(freq * 2, now);
+    const g2 = audio.ctx.createGain();
+    g2.gain.value = 0.11;
+
+    const filter = audio.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(Math.min(3400, freq * 5.2), now);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(320, freq * 1.4), now + dur * 0.85);
+
+    osc1.connect(filter);
+    osc2.connect(g2);
+    g2.connect(filter);
+    filter.connect(env);
+
+    const panner = audio.ctx.createStereoPanner ? audio.ctx.createStereoPanner() : null;
+    if (panner) {
+      panner.pan.value = Math.max(-0.85, Math.min(0.85, panValue));
+      env.connect(panner);
+      panner.connect(audio.master);
+      if (echoAmount > 0.02 && audio.delayL) {
+        panner.connect(audio.delayL);
+      }
+    } else {
+      env.connect(audio.master);
+      if (echoAmount > 0.02 && audio.delayL) {
+        env.connect(audio.delayL);
+      }
+    }
+
+    audio.activeVoices++;
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + dur + 0.08);
+    osc2.stop(now + dur + 0.08);
+    osc1.onended = () => {
+      audio.activeVoices = Math.max(0, audio.activeVoices - 1);
+    };
+
+    totalNotes++;
+    noteCountEl.textContent = totalNotes.toLocaleString();
+  }
+
+  function playChordSwell() {
+    if (muted || !audio.ctx || audio.ctx.state !== 'running') return;
+    [1, 3, 5].forEach((r, i) => {
+      setTimeout(() => playNote(r, 0.52, (i - 1) * 0.4), i * 110);
+    });
+  }
+
+  // --- Helpers ---
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  function applyMoodTheme(moodKey) {
+    currentMoodKey = moodKey;
+    const mood = MOODS[moodKey];
+    const root = document.documentElement.style;
+    root.setProperty('--accent', mood.accent);
+    root.setProperty('--accent-2', mood.accent2);
+    root.setProperty('--accent-glow', mood.accentGlow);
+    root.setProperty('--bg-0', mood.bgOuter);
+    root.setProperty('--bg-1', mood.bgInner);
+
+    // Recolor existing comets softly
+    comets.forEach((c, i) => {
+      c.color = mood.cometPalette[i % mood.cometPalette.length];
+    });
+
+    const preset = PRESETS.find(p => p.id === currentPresetId);
+    moodLabel.textContent = `${mood.name} · ${preset ? preset.name : 'Freeform'}`;
+
+    document.querySelectorAll('[data-mood]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mood === moodKey);
+    });
+
+    updateDroneMood();
+  }
+
+  function ringRadius(index) {
+    const minR = baseUnit * 0.24;
+    const maxR = baseUnit * 1.18;
+    const t = index / (RING_COUNT - 1);
+    return minR + (maxR - minR) * Math.pow(t, 1.08);
+  }
+
+  function generateStarfield() {
+    stars = [];
+    const count = Math.min(220, Math.floor((width * height) / 7200));
+    for (let i = 0; i < count; i++) {
+      stars.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() < 0.85 ? 0.6 + Math.random() * 1.1 : 1.5 + Math.random() * 1.1,
+        baseAlpha: 0.16 + Math.random() * 0.58,
+        speed: 0.4 + Math.random() * 1.4,
+        phase: Math.random() * Math.PI * 2,
+        warmth: Math.random()
+      });
+    }
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const prevCx = cx;
+    const prevCy = cy;
+    width = window.innerWidth;
+    height = window.innerHeight;
+    cx = width * 0.5;
+    cy = height * 0.5;
+    baseUnit = Math.min(width, height) * 0.36;
+
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    canvas.style.width = width + 'px';
+    canvas.style.height = height + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Keep wells & comets centered on resize
+    if (wells.length) {
+      const dx = cx - prevCx;
+      const dy = cy - prevCy;
+      wells.forEach(w => { w.x += dx; w.y += dy; });
+      comets.forEach(c => {
+        c.x += dx; c.y += dy;
+        c.trail.forEach(pt => { pt.x += dx; pt.y += dy; });
+      });
+    }
+
+    generateStarfield();
+  }
+
+  // --- Physics ---
+  function computeAccel(x, y) {
+    let ax = 0;
+    let ay = 0;
+    const softSq = 1850; // Softening keeps orbits silky near cores
+    for (let i = 0; i < wells.length; i++) {
+      const w = wells[i];
+      const dx = w.x - x;
+      const dy = w.y - y;
+      const distSq = dx * dx + dy * dy + softSq;
+      const dist = Math.sqrt(distSq);
+      const force = (w.mass * gravityScale) / distSq;
+      ax += (dx / dist) * force;
+      ay += (dy / dist) * force;
+    }
+    return { ax, ay };
+  }
+
+  function addComet(x, y, vx, vy, colorOverride = null, size = null) {
+    const mood = MOODS[currentMoodKey];
+    const color = colorOverride || mood.cometPalette[comets.length % mood.cometPalette.length];
+    const distFromCenter = Math.hypot(x - cx, y - cy);
+    comets.push({
+      id: nextId++,
+      x, y, vx, vy,
+      color,
+      size: size || (2.4 + Math.random() * 1.4),
+      trail: [{ x, y }],
+      lastRing: nearestRingIndex(distFromCenter),
+      age: 0,
+      glow: 1,
+      cooldown: 0
+    });
+    if (comets.length > 42) comets.shift();
+    updateCounts();
+  }
+
+  function nearestRingIndex(r) {
+    let best = 0;
+    let bestDiff = Infinity;
+    for (let i = 0; i < RING_COUNT; i++) {
+      const diff = Math.abs(r - ringRadius(i));
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  function spawnBurst(x, y, color, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 22 + Math.random() * 64;
+      sparks.push({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        life: 1,
+        decay: 0.7 + Math.random() * 0.9,
+        color,
+        r: 1 + Math.random() * 1.8
+      });
+    }
+  }
+
+  function spawnRipple(x, y, color, maxRadius = baseUnit * 0.55) {
+    ripples.push({
+      x, y,
+      r: 8,
+      maxR: maxRadius,
+      alpha: 0.65,
+      color
+    });
+  }
+
+  function updateCounts() {
+    cometCountEl.textContent = comets.length;
+  }
+
+  // --- Presets ---
+  function loadPreset(presetId, silent = false) {
+    currentPresetId = presetId;
+    wells = [];
+    comets = [];
+    ripples = [];
+    sparks = [];
+    ringGlows.fill(0);
+    const mood = MOODS[currentMoodKey];
+
+    if (presetId === 'binary') {
+      const sep = baseUnit * 0.34;
+      wells.push({ id: nextId++, x: cx - sep, y: cy, mass: 260000, radius: 13, phase: 0 });
+      wells.push({ id: nextId++, x: cx + sep, y: cy, mass: 260000, radius: 13, phase: Math.PI });
+
+      // Interlocking graceful orbits
+      const speeds = [148, 178, 128, 204, 162];
+      const offsets = [
+        [0, -baseUnit * 0.72, 168, 0],
+        [0, baseUnit * 0.72, -168, 0],
+        [-baseUnit * 0.98, 0, 0, 146],
+        [baseUnit * 0.98, 0, 0, -146],
+        [baseUnit * 0.12, -baseUnit * 0.52, -196, 18],
+        [-baseUnit * 0.12, baseUnit * 0.52, 196, -18]
+      ];
+      offsets.forEach((o, i) => {
+        addComet(cx + o[0], cy + o[1], o[2], o[3], mood.cometPalette[i % mood.cometPalette.length]);
+      });
+      void speeds;
+    } else if (presetId === 'orrery') {
+      wells.push({ id: nextId++, x: cx, y: cy, mass: 520000, radius: 16, phase: 0 });
+      for (let i = 0; i < 6; i++) {
+        const r = ringRadius(i) * (i % 2 === 0 ? 1.03 : 0.94);
+        const angle = (i * Math.PI * 2) / 6;
+        const v = Math.sqrt((520000) / Math.max(40, r)) * (i % 2 === 0 ? 0.96 : 1.08);
+        const x = cx + Math.cos(angle) * r;
+        const y = cy + Math.sin(angle) * r;
+        // Slight eccentricity so they gently cross rings and sing
+        const vx = -Math.sin(angle) * v;
+        const vy = Math.cos(angle) * v;
+        addComet(x, y, vx, vy, mood.cometPalette[i % mood.cometPalette.length], 2.9);
+      }
+    } else if (presetId === 'dune_drift') {
+      wells.push({ id: nextId++, x: cx, y: cy, mass: 470000, radius: 17, phase: 0 });
+      for (let i = 0; i < 5; i++) {
+        const a = (i * Math.PI * 2) / 5;
+        const r = baseUnit * (0.85 + i * 0.08);
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r;
+        const spd = 112 + i * 16;
+        const vx = -Math.sin(a) * spd;
+        const vy = Math.cos(a) * spd;
+        addComet(x, y, vx, vy, mood.cometPalette[i % mood.cometPalette.length], 2.7);
+      }
+    } else if (presetId === 'triad') {
+      const r = baseUnit * 0.42;
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3 - Math.PI / 2;
+        wells.push({
+          id: nextId++,
+          x: cx + Math.cos(a) * r,
+          y: cy + Math.sin(a) * r,
+          mass: 205000,
+          radius: 12,
+          phase: i * 2.1
+        });
+      }
+      for (let i = 0; i < 5; i++) {
+        const a = (i * Math.PI * 2) / 5 + 0.3;
+        const cr = baseUnit * 0.88;
+        const x = cx + Math.cos(a) * cr;
+        const y = cy + Math.sin(a) * cr;
+        addComet(x, y, -Math.sin(a) * 162, Math.cos(a) * 162, mood.cometPalette[i % mood.cometPalette.length]);
+      }
+    } else {
+      // Quiet Sky
+      wells.push({ id: nextId++, x: cx, y: cy, mass: 440000, radius: 15, phase: 0 });
+    }
+
+    const preset = PRESETS.find(p => p.id === presetId);
+    moodLabel.textContent = `${mood.name} · ${preset ? preset.name : 'Freeform'}`;
+
+    document.querySelectorAll('.preset-item').forEach(el => {
+      el.classList.toggle('active', el.dataset.preset === presetId);
+    });
+    updateCounts();
+
+    if (!silent) {
+      showToast(preset ? `Loaded ${preset.name}` : 'Sky reset');
+      spawnRipple(cx, cy, mood.accent, baseUnit * 1.15);
+    }
+  }
+
+  function renderPresetList() {
+    presetList.innerHTML = PRESETS.map(p => `
+      <button class="preset-item ${p.id === currentPresetId ? 'active' : ''}" data-preset="${p.id}">
+        <span class="preset-name">${p.name}</span>
+        <span class="preset-desc">${p.desc}</span>
+      </button>
+    `).join('');
+
+    presetList.querySelectorAll('.preset-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        initAudio();
+        loadPreset(btn.dataset.preset);
+      });
+    });
+  }
+
+  // --- Simulation Step (Velocity Verlet for buttery stable orbits) ---
+  function step(dt) {
+    const scaledDt = dt * timeScale;
+    simTime += scaledDt;
+
+    // Gentle ring glow decay
+    for (let i = 0; i < RING_COUNT; i++) {
+      ringGlows[i] = Math.max(0, ringGlows[i] - dt * 0.65);
+    }
+
+    if (!paused) {
+      const subSteps = 3;
+      const h = scaledDt / subSteps;
+
+      for (let s = 0; s < subSteps; s++) {
+        for (let i = 0; i < comets.length; i++) {
+          const c = comets[i];
+          const a1 = computeAccel(c.x, c.y);
+          c.x += c.vx * h + 0.5 * a1.ax * h * h;
+          c.y += c.vy * h + 0.5 * a1.ay * h * h;
+          const a2 = computeAccel(c.x, c.y);
+          c.vx += 0.5 * (a1.ax + a2.ax) * h;
+          c.vy += 0.5 * (a1.ay + a2.ay) * h;
+
+          // Keep runaway velocities softly clamped so orbits stay poetic
+          const spd = Math.hypot(c.vx, c.vy);
+          if (spd > 680) {
+            const k = 680 / spd;
+            c.vx *= k;
+            c.vy *= k;
+          }
+        }
+      }
+
+      // Check ring crossings & record trails
+      for (let i = comets.length - 1; i >= 0; i--) {
+        const c = comets[i];
+        c.age += scaledDt;
+        c.cooldown = Math.max(0, c.cooldown - dt);
+        c.glow = Math.max(0, c.glow - dt * 1.1);
+
+        c.trail.push({ x: c.x, y: c.y });
+        while (c.trail.length > maxTrail) {
+          c.trail.shift();
+        }
+
+        const r = Math.hypot(c.x - cx, c.y - cy);
+
+        // Ring crossing detection
+        for (let ri = 0; ri < RING_COUNT; ri++) {
+          const rr = ringRadius(ri);
+          const prev = c.trail.length > 1 ? c.trail[c.trail.length - 2] : null;
+          if (!prev) continue;
+          const prevR = Math.hypot(prev.x - cx, prev.y - cy);
+          const crossed = (prevR < rr && r >= rr) || (prevR > rr && r <= rr);
+          if (crossed && c.cooldown <= 0) {
+            c.cooldown = 0.28;
+            c.lastRing = ri;
+            c.glow = 1;
+            ringGlows[ri] = Math.min(1, ringGlows[ri] + 0.72);
+            const pan = (c.x - cx) / Math.max(120, width * 0.45);
+            const spd = Math.hypot(c.vx, c.vy);
+            const velIntensity = Math.min(1, spd / 340);
+            playNote(ri, velIntensity, pan);
+            spawnRipple(c.x, c.y, c.color, 46 + velIntensity * 42);
+            spawnBurst(c.x, c.y, c.color, 6);
+            break;
+          }
+        }
+
+        // Remove comets that wandered impossibly far away
+        if (r > Math.max(width, height) * 1.65) {
+          comets.splice(i, 1);
+          updateCounts();
+        }
+      }
+    }
+
+    // Ripples
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const rp = ripples[i];
+      rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 1.9) + dt * 12;
+      rp.alpha -= dt * 0.52;
+      if (rp.alpha <= 0.01) ripples.splice(i, 1);
+    }
+
+    // Sparks
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const sp = sparks[i];
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vx *= 0.96;
+      sp.vy *= 0.96;
+      sp.life -= sp.decay * dt;
+      if (sp.life <= 0) sparks.splice(i, 1);
+    }
+  }
+
+  // --- Rendering ---
+  function render() {
+    const mood = MOODS[currentMoodKey];
+
+    // Deep atmospheric gradient backdrop
+    const bgGrad = ctx.createRadialGradient(cx, cy, baseUnit * 0.08, cx, cy, Math.max(width, height) * 0.78);
+    bgGrad.addColorStop(0, mood.bgInner);
+    bgGrad.addColorStop(1, mood.bgOuter);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Distant breathing nebula glow
+    const nebX = cx + Math.sin(simTime * 0.12) * baseUnit * 0.25;
+    const nebY = cy + Math.cos(simTime * 0.09) * baseUnit * 0.18;
+    const neb = ctx.createRadialGradient(nebX, nebY, 10, nebX, nebY, baseUnit * 1.35);
+    neb.addColorStop(0, mood.accentGlow.replace('0.28', '0.10').replace('0.26', '0.09'));
+    neb.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = neb;
+    ctx.fillRect(0, 0, width, height);
+
+    // Background stars
+    for (let i = 0; i < stars.length; i++) {
+      const s = stars[i];
+      const twinkle = 0.6 + 0.4 * Math.sin(simTime * s.speed + s.phase);
+      const a = s.baseAlpha * twinkle;
+      ctx.fillStyle = s.warmth > 0.7 ? `rgba(255,238,215,${a})` : `rgba(218,232,255,${a})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Concentric Harmonic Resonance Rings
+    for (let i = 0; i < RING_COUNT; i++) {
+      const r = ringRadius(i);
+      const g = ringGlows[i];
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = mood.ring;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      if (g > 0.01) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.strokeStyle = mood.accent;
+        ctx.globalAlpha = g * 0.48;
+        ctx.lineWidth = 1.2 + g * 2.2;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    // Subtle gossamer constellation threads between nearby comets
+    const linkDist = baseUnit * 0.56;
+    const linkDistSq = linkDist * linkDist;
+    ctx.lineWidth = 1;
+    for (let i = 0; i < comets.length; i++) {
+      for (let j = i + 1; j < comets.length; j++) {
+        const a = comets[i];
+        const b = comets[j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < linkDistSq) {
+          const t = 1 - Math.sqrt(dSq) / linkDist;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = a.color;
+          ctx.globalAlpha = t * t * 0.22;
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // Expanding wave ripples
+    for (let i = 0; i < ripples.length; i++) {
+      const rp = ripples[i];
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      ctx.strokeStyle = rp.color;
+      ctx.globalAlpha = Math.max(0, rp.alpha * 0.6);
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    // Gravity Wells (Stars)
+    for (let i = 0; i < wells.length; i++) {
+      const w = wells[i];
+      const breathe = 1 + 0.08 * Math.sin(simTime * 1.6 + w.phase);
+      const haloR = w.radius * 5.2 * breathe;
+
+      const halo = ctx.createRadialGradient(w.x, w.y, 2, w.x, w.y, haloR);
+      halo.addColorStop(0, mood.starHalo);
+      halo.addColorStop(0.42, mood.accentGlow.replace('0.28', '0.12').replace('0.26', '0.12'));
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, haloR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Delicate orbital halo ring around each well
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, w.radius * 2.1 * breathe, 0, Math.PI * 2);
+      ctx.strokeStyle = mood.accent;
+      ctx.globalAlpha = 0.22;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // Glowing core
+      ctx.beginPath();
+      ctx.arc(w.x, w.y, w.radius * 0.72 * breathe, 0, Math.PI * 2);
+      ctx.fillStyle = mood.starCore;
+      ctx.shadowBlur = 22;
+      ctx.shadowColor = mood.accent;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    // Comet Trails (silky tapered luminous ribbons)
+    ctx.lineCap = 'round';
+    for (let i = 0; i < comets.length; i++) {
+      const c = comets[i];
+      const len = c.trail.length;
+      if (len < 2) continue;
+      for (let j = 1; j < len; j++) {
+        const t = j / len;
+        const p0 = c.trail[j - 1];
+        const p1 = c.trail[j];
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.strokeStyle = c.color;
+        ctx.globalAlpha = t * t * 0.68;
+        ctx.lineWidth = Math.max(0.6, t * c.size * 1.45);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+
+    // Comet Heads
+    for (let i = 0; i < comets.length; i++) {
+      const c = comets[i];
+      const pulse = 1 + c.glow * 0.55;
+      const gR = c.size * 4.5 * pulse;
+      const grad = ctx.createRadialGradient(c.x, c.y, 0.5, c.x, c.y, gR);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.28, c.color);
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, gR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(c.x, c.y, c.size * 0.85, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Stardust sparks
+    for (let i = 0; i < sparks.length; i++) {
+      const sp = sparks[i];
+      ctx.fillStyle = sp.color;
+      ctx.globalAlpha = Math.max(0, sp.life * 0.8);
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Slingshot Trajectory Preview Arc
+    if (pointer.active && tool === 'orbit' && !pointer.draggingWell) {
+      const vx = (pointer.startX - pointer.x) * 2.15;
+      const vy = (pointer.startY - pointer.y) * 2.15;
+
+      // Dashed prediction path integrated with live physics
+      let px = pointer.startX;
+      let py = pointer.startY;
+      let pvx = vx;
+      let pvy = vy;
+      const stepDt = 0.032;
+
+      ctx.beginPath();
+      for (let i = 0; i < 48; i++) {
+        const a1 = computeAccel(px, py);
+        px += pvx * stepDt + 0.5 * a1.ax * stepDt * stepDt;
+        py += pvy * stepDt + 0.5 * a1.ay * stepDt * stepDt;
+        const a2 = computeAccel(px, py);
+        pvx += 0.5 * (a1.ax + a2.ax) * stepDt;
+        pvy += 0.5 * (a1.ay + a2.ay) * stepDt;
+
+        if (i % 2 === 0) {
+          ctx.fillStyle = mood.accent;
+          ctx.globalAlpha = (1 - i / 48) * 0.72;
+          ctx.beginPath();
+          ctx.arc(px, py, 1.9, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      // Pull vector line
+      ctx.beginPath();
+      ctx.moveTo(pointer.startX, pointer.startY);
+      ctx.lineTo(pointer.x, pointer.y);
+      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Seed halo at launch point
+      ctx.beginPath();
+      ctx.arc(pointer.startX, pointer.startY, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowBlur = 16;
+      ctx.shadowColor = mood.accent;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  function loop(ts) {
+    if (!lastFrame) lastFrame = ts;
+    const dt = Math.min(0.05, (ts - lastFrame) / 1000);
+    lastFrame = ts;
+
+    step(dt);
+    render();
+    animRaf = requestAnimationFrame(loop);
+  }
+
+  // --- Pointer Events ---
+  function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  function findWellAt(x, y) {
+    for (let i = 0; i < wells.length; i++) {
+      const w = wells[i];
+      if (Math.hypot(w.x - x, w.y - y) < Math.max(26, w.radius * 2.2)) {
+        return w;
+      }
+    }
+    return null;
+  }
+
+  function onPointerDown(e) {
+    if (!entered) return;
+    initAudio();
+    drawer.classList.remove('open');
+
+    if (!hintDismissed) {
+      hintDismissed = true;
+      hintLine.classList.add('faded');
+    }
+
+    const pos = getPos(e);
+    pointer.active = true;
+    pointer.id = e.pointerId;
+    pointer.startX = pos.x;
+    pointer.startY = pos.y;
+    pointer.x = pos.x;
+    pointer.y = pos.y;
+
+    const hitWell = findWellAt(pos.x, pos.y);
+    if (hitWell && (tool === 'star' || tool === 'orbit')) {
+      pointer.draggingWell = hitWell;
+      return;
+    }
+
+    if (tool === 'star') {
+      const newWell = {
+        id: nextId++,
+        x: pos.x,
+        y: pos.y,
+        mass: 245000,
+        radius: 12.5,
+        phase: Math.random() * Math.PI * 2
+      };
+      wells.push(newWell);
+      if (wells.length > 5) wells.shift();
+      pointer.draggingWell = newWell;
+      spawnRipple(pos.x, pos.y, MOODS[currentMoodKey].accent, 90);
+      playNote(0, 0.72, (pos.x - cx) / Math.max(120, width * 0.45));
+      showToast('Placed a gravity star · drag to move');
+    } else if (tool === 'ripple') {
+      // Soft radial pulse pushes comets outward and swells a chord
+      spawnRipple(pos.x, pos.y, MOODS[currentMoodKey].accent, baseUnit * 0.85);
+      spawnBurst(pos.x, pos.y, MOODS[currentMoodKey].accent2, 16);
+      comets.forEach(c => {
+        const dx = c.x - pos.x;
+        const dy = c.y - pos.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < baseUnit * 0.95 && dist > 6) {
+          const push = (1 - dist / (baseUnit * 0.95)) * 125;
+          c.vx += (dx / dist) * push;
+          c.vy += (dy / dist) * push;
+          c.glow = 1;
+        }
+      });
+      playChordSwell();
+    }
+  }
+
+  function onPointerMove(e) {
+    if (!pointer.active || e.pointerId !== pointer.id) return;
+    const pos = getPos(e);
+    pointer.x = pos.x;
+    pointer.y = pos.y;
+    if (pointer.draggingWell) {
+      pointer.draggingWell.x = pos.x;
+      pointer.draggingWell.y = pos.y;
+    }
+  }
+
+  function onPointerUp(e) {
+    if (!pointer.active || e.pointerId !== pointer.id) return;
+    const pos = getPos(e);
+    if (tool === 'orbit' && !pointer.draggingWell) {
+      const dx = pointer.startX - pos.x;
+      const dy = pointer.startY - pos.y;
+      const dragDist = Math.hypot(dx, dy);
+      let vx = dx * 2.15;
+      let vy = dy * 2.15;
+
+      // If it was just a gentle tap, auto-launch a serene circular orbit!
+      if (dragDist < 12) {
+        const rx = pointer.startX - cx;
+        const ry = pointer.startY - cy;
+        const r = Math.max(45, Math.hypot(rx, ry));
+        const totalMass = wells.reduce((acc, w) => acc + w.mass, 0) * gravityScale;
+        const spd = Math.min(260, Math.sqrt(totalMass / r) * 0.88);
+        vx = (-ry / r) * spd;
+        vy = (rx / r) * spd;
+      }
+
+      addComet(pointer.startX, pointer.startY, vx, vy);
+      spawnRipple(pointer.startX, pointer.startY, MOODS[currentMoodKey].accent, 52);
+      const rIdx = nearestRingIndex(Math.hypot(pointer.startX - cx, pointer.startY - cy));
+      playNote(rIdx, 0.58, (pointer.startX - cx) / Math.max(120, width * 0.45));
+    }
+
+    pointer.active = false;
+    pointer.id = null;
+    pointer.draggingWell = null;
+  }
+
+  canvas.addEventListener('pointerdown', onPointerDown);
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
+
+  // --- Controls ---
+  function togglePause() {
+    paused = !paused;
+    pauseBtn.classList.toggle('active', paused);
+    pauseIcon.innerHTML = paused
+      ? '<polygon points="7 5 19 12 7 19 7 5" fill="currentColor"></polygon>'
+      : '<line x1="9" y1="6" x2="9" y2="18"></line><line x1="15" y1="6" x2="15" y2="18"></line>';
+    showToast(paused ? 'Sky paused' : 'Sky flowing');
+  }
+
+  function toggleMute() {
+    muted = !muted;
+    muteBtn.classList.toggle('active', muted);
+    if (audio.master && audio.ctx) {
+      audio.master.gain.setTargetAtTime(muted ? 0 : 0.42, audio.ctx.currentTime, 0.18);
+    }
+    muteIcon.innerHTML = muted
+      ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>'
+      : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>';
+    showToast(muted ? 'Sound muted' : 'Sound on');
+  }
+
+  enterBtn.addEventListener('click', () => {
+    entered = true;
+    initAudio();
+    veil.classList.add('hidden');
+    hudTop.classList.add('visible');
+    hudBottom.classList.add('visible');
+    playChordSwell();
+  });
+
+  presetsBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    drawer.classList.toggle('open');
+  });
+
+  pauseBtn.addEventListener('click', togglePause);
+  muteBtn.addEventListener('click', () => {
+    initAudio();
+    toggleMute();
+  });
+  clearBtn.addEventListener('click', () => {
+    comets = [];
+    sparks = [];
+    updateCounts();
+    spawnRipple(cx, cy, MOODS[currentMoodKey].accent, baseUnit * 0.9);
+    showToast('Cleared comets');
+  });
+
+  document.querySelectorAll('[data-tool]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      tool = btn.dataset.tool;
+      document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('active', b === btn));
+      const hints = {
+        orbit: 'Drag anywhere to slingshot a comet · Tap for a calm orbit',
+        star: 'Click to place a gravity star · Drag any star to reshape orbits',
+        ripple: 'Click anywhere to send a soft harmonic wave through the sky'
+      };
+      hintLine.textContent = hints[tool];
+      hintLine.classList.remove('faded');
+      hintDismissed = false;
+    });
+  });
+
+  document.querySelectorAll('[data-mood]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      initAudio();
+      applyMoodTheme(btn.dataset.mood);
+      playChordSwell();
+    });
+  });
+
+  timeSlider.addEventListener('input', () => {
+    timeScale = parseFloat(timeSlider.value);
+    timeVal.textContent = `${timeScale.toFixed(2).replace(/\.00$/, '.0')}×`;
+  });
+
+  echoSlider.addEventListener('input', () => {
+    echoAmount = parseFloat(echoSlider.value);
+    echoVal.textContent = `${Math.round(echoAmount * 100)}%`;
+    updateEcho();
+  });
+
+  trailSlider.addEventListener('input', () => {
+    maxTrail = parseInt(trailSlider.value, 10);
+    trailVal.textContent = maxTrail < 48 ? 'Short' : maxTrail < 104 ? 'Long' : 'Silk';
+  });
+
+  gravSlider.addEventListener('input', () => {
+    gravityScale = parseFloat(gravSlider.value);
+    gravVal.textContent = `${gravityScale.toFixed(2).replace(/\.00$/, '.0')}×`;
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === ' ') {
+      e.preventDefault();
+      if (entered) togglePause();
+    } else if (e.key.toLowerCase() === 'm') {
+      if (entered) toggleMute();
+    } else if (e.key.toLowerCase() === 'c') {
+      if (entered) {
+        comets = [];
+        updateCounts();
+        showToast('Cleared comets');
+      }
+    } else if (e.key === 'Escape') {
+      drawer.classList.remove('open');
+    }
+  });
+
+  window.addEventListener('resize', resize);
+
+  window.addEventListener('load', () => {
+    resize();
+    renderPresetList();
+    applyMoodTheme('lydian');
+    loadPreset('binary', true);
+    if (animRaf) cancelAnimationFrame(animRaf);
+    animRaf = requestAnimationFrame(loop);
+  });
+})();
+</script>
+</body>
+</html>
